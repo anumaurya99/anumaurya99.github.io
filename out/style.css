@@ -1210,6 +1210,10 @@ footer {
             overflow: hidden;
             background: #000;
 
+            &:focus {
+                outline: none;
+            }
+
             & iframe {
                 width: 100%;
                 height: 100%;
@@ -1233,10 +1237,14 @@ footer {
             cursor: none;
             transition: color var(--anim-time), background var(--anim-time);
 
-            &:hover,
-            &:focus-visible {
+            &:hover {
                 background: var(--secondary);
                 color: var(--primary);
+            }
+
+            &:focus-visible {
+                outline: 2px solid var(--secondary);
+                outline-offset: 3px;
             }
         }
     }
