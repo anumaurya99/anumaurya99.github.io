@@ -1,69 +1,126 @@
 package web
 
 import (
+	"bufio"
 	"fmt"
-	"io/fs"
+	"net/url"
+	"os"
 	"path/filepath"
-	"slices"
-	"strings"
+	"regexp"
 	"sort"
+	"strings"
 )
 
-type Omap struct {
-	Keys	[]string
-	Map		map[string][]string
+type Video struct {
+	ID    string
+	Title string
 }
 
-const dir = "out/media/lib"
-var includeFileTypes = []string{".mp4", ".webm", ".jpg", ".webp"}
-var vidMap = Omap{Keys: make([]string, 0, 4), Map: make(map[string][]string, 4)}
+type Omap struct {
+	Keys []string
+	Map  map[string][]Video
+}
+
+const (
+	dir       = "out/media/lib"
+	linksFile = "links.txt"
+)
+
+var ytIDRe = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
+var vidMap = Omap{Keys: make([]string, 0, 8), Map: make(map[string][]Video, 8)}
+
+// parseYouTubeID extracts the 11-char video ID from watch, youtu.be, shorts and embed URLs.
+func parseYouTubeID(raw string) (string, error) {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return "", err
+	}
+
+	var id string
+	switch strings.TrimPrefix(strings.TrimPrefix(u.Host, "www."), "m.") {
+	case "youtu.be":
+		id = strings.TrimPrefix(u.Path, "/")
+	case "youtube.com", "youtube-nocookie.com":
+		if u.Path == "/watch" {
+			id = u.Query().Get("v")
+		} else if rest, ok := strings.CutPrefix(u.Path, "/shorts/"); ok {
+			id = rest
+		} else if rest, ok := strings.CutPrefix(u.Path, "/embed/"); ok {
+			id = rest
+		}
+	default:
+		return "", fmt.Errorf("not a youtube url: %q", raw)
+	}
+
+	if !ytIDRe.MatchString(id) {
+		return "", fmt.Errorf("invalid youtube video id in %q", raw)
+	}
+	return id, nil
+}
+
+// parseLinks reads "<url> [| title]" lines; blank lines and "#" comments are skipped.
+func parseLinks(path string) ([]Video, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+
+	var vids []Video
+	sc := bufio.NewScanner(f)
+	for n := 1; sc.Scan(); n++ {
+		line := strings.TrimSpace(sc.Text())
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		rawURL, title, _ := strings.Cut(line, "|")
+		id, err := parseYouTubeID(strings.TrimSpace(rawURL))
+		if err != nil {
+			return nil, fmt.Errorf("%s:%d: %w", path, n, err)
+		}
+		title = strings.TrimSpace(title)
+		if title == "" {
+			title = "WeChitra video"
+		}
+		vids = append(vids, Video{ID: id, Title: title})
+	}
+	return vids, sc.Err()
+}
 
 func init() {
-	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		panic(fmt.Sprintf("failed to read dir %s: %v", dir, err))
+	}
+
+	for _, e := range entries {
+		if !e.IsDir() {
+			continue
+		}
+		key := filepath.Join(dir, e.Name())
+		vids, err := parseLinks(filepath.Join(key, linksFile))
 		if err != nil {
-			return err
+			panic(err)
 		}
-
-		if d.IsDir() || !slices.Contains(includeFileTypes, filepath.Ext(path)) {
-			return nil
-		}
-
-		key := filepath.Dir(path)
-		if !slices.Contains(vidMap.Keys, key) {
-			vidMap.Keys = append(vidMap.Keys, key)
-		}
-		vidMap.Map[key] = append(vidMap.Map[key], filepath.Base(path))
-
-		return nil
-	})
+		vidMap.Keys = append(vidMap.Keys, key)
+		vidMap.Map[key] = vids
+	}
 
 	sort.Strings(vidMap.Keys)
-
-	if err != nil {
-		panic(fmt.Sprintf("failed to walk dir %s", dir))
-	}
 }
 
 templ tab_content(cat_path string, isHidden bool) {
-	{{
-		id := filepath.Base(cat_path)
-	}}
-
-	<div role="tabpanel" id={"panel-"+id} aria-labelledby={"tab-"+id} hidden?={isHidden}>
+	{{ id := filepath.Base(cat_path) }}
+	<div role="tabpanel" id={ "panel-" + id } aria-labelledby={ "tab-" + id } hidden?={ isHidden }>
+		if len(vidMap.Map[cat_path]) == 0 {
+			<p class="lib-empty">Coming soon</p>
+		}
 		<div class="lib-grid">
 			for _, v := range vidMap.Map[cat_path] {
-				<figure class="lib-item lib-item--placeholder">
-					switch filepath.Ext(v) {
-						case ".mp4", ".webm":
-							<video>
-								<source src={strings.Replace(cat_path, "out", ".", 1) + "/" + v} type="video/mp4" />
-							</video>
-						case ".jpg", ".webp" :
-							<!-- TODO: figure out a way to add alt-text to images -->
-							<img src={strings.Replace(cat_path, "out", ".", 1) + "/" + v} />
-						default:
-							<span>WOOPS!!</span>
-					}
+				<figure class="lib-item" data-yt={ v.ID }>
+					<img src={ "https://i.ytimg.com/vi/" + v.ID + "/maxresdefault.jpg" } alt={ v.Title } loading="lazy" onerror="this.onerror=null;this.src=this.src.replace('maxresdefault','hqdefault')"/>
+					<button type="button" class="lib-play" aria-label={ "Play " + v.Title }></button>
 				</figure>
 			}
 		</div>
@@ -75,13 +132,11 @@ templ Library() {
 		<main>
 			<section id="library" class="sec">
 				<div class="wrap">
-
 					<!-- Header -->
 					<div class="lib-hdr reveal">
 						<p class="sec-lbl">Our Work</p>
 						<h1>Library</h1>
 					</div>
-
 					<!-- Tab list — one tab per Drive folder -->
 					<div class="lib-tabs" role="tablist" aria-label="Project categories">
 						for i, k := range vidMap.Keys {
@@ -90,7 +145,7 @@ templ Library() {
 								var name string
 								if id == "f-b" {
 									name = strings.Replace(id, "-", "&", -1)
-								} else{
+								} else {
 									name = strings.Replace(id, "-", " ", -1)
 								}
 								name = strings.ToUpper(name)
@@ -102,11 +157,10 @@ templ Library() {
 									isSelected = false
 								}
 							}}
-							<button role="tab" id={"tab-"+id} aria-selected={isSelected} aria-controls={"panel-"+id} tabindex="0">{name}</button>
+							<button role="tab" id={ "tab-" + id } aria-selected={ isSelected } aria-controls={ "panel-" + id } tabindex="0">{ name }</button>
 						}
 						<span class="lib-tab-indicator" aria-hidden="true"></span>
 					</div>
-
 					<div class="lib-panels">
 						for i, k := range vidMap.Keys {
 							{{
@@ -120,7 +174,11 @@ templ Library() {
 							@tab_content(k, isHidden)
 						}
 					</div>
-
+					<dialog id="lib-modal" class="lib-modal" aria-label="Video player">
+						<p class="lib-modal-title"></p>
+						<button type="button" class="lib-modal-close" aria-label="Close video">&times;</button>
+						<div class="lib-modal-frame" tabindex="-1" autofocus></div>
+					</dialog>
 				</div><!-- /wrap -->
 			</section>
 		</main>

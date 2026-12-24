@@ -1,5 +1,6 @@
 (function () {
     const tablist   = document.querySelector('.lib-tabs');
+    if (!tablist.querySelector('[role="tab"]')) return;
     const tabs      = [...tablist.querySelectorAll('[role="tab"]')];
     const indicator = tablist.querySelector('.lib-tab-indicator');
     const panels    = [...document.querySelectorAll('#library [role="tabpanel"]')];
@@ -56,10 +57,41 @@
         moveIndicator(tabs.find(t => t.getAttribute('aria-selected') === 'true'));
     }, { passive: true });
 
-    document.querySelectorAll('#library .lib-item').forEach(item => {
-        const video = item.querySelector('video');
-        if (!video) return;
-        item.addEventListener('mouseenter', () => { video.play(); });
-        item.addEventListener('mouseleave', () => { video.pause(); });
+    const modal = document.getElementById('lib-modal');
+    const frame = modal.querySelector('.lib-modal-frame');
+    const title = modal.querySelector('.lib-modal-title');
+    const cursorEls = ['cur', 'ring'].map(id => document.getElementById(id));
+    const cursorHome = cursorEls[0].parentNode;
+    let opener = null;
+
+    document.querySelectorAll('#library .lib-play').forEach(btn => {
+        btn.addEventListener('click', () => {
+            const item = btn.closest('.lib-item');
+            const iframe = document.createElement('iframe');
+            iframe.src = 'https://www.youtube-nocookie.com/embed/' + item.dataset.yt + '?autoplay=1&rel=0';
+            iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+            iframe.allowFullscreen = true;
+            iframe.title = item.querySelector('img').alt;
+            title.textContent = iframe.title;
+            frame.replaceChildren(iframe);
+            opener = btn;
+            modal.showModal();
+            // modal is in the top layer, above the page cursor; move cursor inside it
+            modal.append(...cursorEls);
+        });
+    });
+
+    // cross-origin iframe swallows mouse events and shows its own cursor: hide ours over it
+    const showCursor = v => cursorEls.forEach(el => { el.style.visibility = v; });
+    frame.addEventListener('mouseenter', () => showCursor('hidden'));
+    frame.addEventListener('mouseleave', () => showCursor(''));
+
+    modal.querySelector('.lib-modal-close').addEventListener('click', () => modal.close());
+    modal.addEventListener('click', e => { if (e.target === modal) modal.close(); });
+    modal.addEventListener('close', () => {
+        frame.replaceChildren();
+        cursorHome.append(...cursorEls);
+        showCursor('');
+        if (opener) opener.focus();
     });
 })();
