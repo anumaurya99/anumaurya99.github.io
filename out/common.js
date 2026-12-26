@@ -21,7 +21,7 @@
     const CLOSE = 110 / SPEED;                           // time to shut, ms
     const HOLD = 45 / SPEED;                            // time spent shut, ms
     const REOPEN = 240 / SPEED;                           // time to reopen, ms
-    const TEXT = 'select, :read-write';                 // where the normal cursor stays
+    const TEXT = 'select, :read-write, iframe';         // where the normal cursor stays
     const LINK = 'a[href], button, summary, label, input, [role=button]'; // where it grows
 
     const KEY = 'shutter-cursor';                      // sessionStorage key for the last position

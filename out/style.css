@@ -354,16 +354,45 @@ footer ul a,
                 #fff calc(var(--s) + calc(var(--step) * 2)),
                 transparent calc(var(--s) + calc(var(--step) * 3)));
 
-        &.nb-1 { --i: 0 }
-        &.nb-2 { --i: 1 }
-        &.nb-3 { --i: 2 }
-        &.nb-4 { --i: 3 }
-        &.nb-5 { --i: 4 }
-        &.nb-6 { --i: 5 }
-        &.nb-7 { --i: 6 }
-        &.nb-8 { --i: 7 }
-        &.nb-9 { --i: 8 }
-        &.nb-10 { --i: 9 }
+        &.nb-1 {
+            --i: 0
+        }
+
+        &.nb-2 {
+            --i: 1
+        }
+
+        &.nb-3 {
+            --i: 2
+        }
+
+        &.nb-4 {
+            --i: 3
+        }
+
+        &.nb-5 {
+            --i: 4
+        }
+
+        &.nb-6 {
+            --i: 5
+        }
+
+        &.nb-7 {
+            --i: 6
+        }
+
+        &.nb-8 {
+            --i: 7
+        }
+
+        &.nb-9 {
+            --i: 8
+        }
+
+        &.nb-10 {
+            --i: 9
+        }
     }
 }
 
@@ -474,6 +503,7 @@ nav {
     }
 
     @media (max-width: 56.25em) {
+
         & ul,
         & .nav-btn {
             display: none;
@@ -665,7 +695,8 @@ nav {
         animation: bounce 2s ease-in-out infinite;
         z-index: 10;
 
-        @media (max-height: 62.5em), (max-width: 56.25em) {
+        @media (max-height: 62.5em),
+        (max-width: 56.25em) {
             display: none;
         }
     }
@@ -1068,6 +1099,7 @@ nav {
     background: var(--secondary);
     text-align: center;
     position: relative;
+    padding: var(--s-22) 0;
 
     @media (max-width: 48em) {
         --gap: 1.5rem;
