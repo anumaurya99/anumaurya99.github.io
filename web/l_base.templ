@@ -8,21 +8,16 @@ templ base_layout(title string) {
 			<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
 			<link rel="icon" type="image/webp" href="./media/icon_title.webp"/>
 			<title>{ title }</title>
-
 			<!-- Fonts: single preconnect pair, both families in one request -->
 			<link rel="preconnect" href="https://fonts.googleapis.com"/>
 			<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
 			<link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..900;1,6..96,400..900&display=swap" rel="stylesheet"/>
 			<link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap" rel="stylesheet"/>
-
 			<!-- Inline critical CSS: above-the-fold nav + hero only -->
 			<link rel="stylesheet" href="toast.css"/>
 			<link rel="stylesheet" href="style.css"/>
 		</head>
-
 		<body>
-			<div id="cur" aria-hidden="true"></div>
-			<div id="ring" aria-hidden="true"></div>
 			<!-- NAV blur layers -->
 			<div class="nav-blur" aria-hidden="true">
 				<div class="nb-inner">
@@ -38,12 +33,12 @@ templ base_layout(title string) {
 					<div class="nb-layer nb-10"></div>
 				</div>
 			</div>
-
 			<nav id="nav">
 				<a href="/">
 					<img id="nav-logo" src="./media/icon.webp" alt="Wechitra" fetchpriority="high"/>
 				</a>
 				<ul>
+					<li><a href="/">Home</a></li>
 					<li><a href="/#about">About</a></li>
 					<li><a href="/#services">Services</a></li>
 					<li><a href="/#process">Process</a></li>
@@ -52,10 +47,19 @@ templ base_layout(title string) {
 				<a href="contact.html" class="btn nav-btn">
 					Get <img id="nav-logo-btn" class="nav-invert" src="./media/wechitra_accent.webp" alt=""/>
 				</a>
+				<button id="menu-btn" class="btn" type="button" aria-expanded="false" aria-controls="menu">Menu</button>
 			</nav>
-
+			<div id="menu">
+				<ul>
+					<li style="--i:0"><a href="/">Home</a></li>
+					<li style="--i:1"><a href="/#about">About</a></li>
+					<li style="--i:2"><a href="/#services">Services</a></li>
+					<li style="--i:3"><a href="/#process">Process</a></li>
+					<li style="--i:4"><a href="library.html">Library</a></li>
+					<li style="--i:5"><a href="contact.html">Contact</a></li>
+				</ul>
+			</div>
 			{ children... }
-
 			<!-- FOOTER -->
 			<footer>
 				<img src="./media/icon.webp" alt="" loading="lazy"/>
