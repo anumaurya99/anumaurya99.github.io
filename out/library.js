@@ -1,97 +1,65 @@
-(function () {
-    const tablist   = document.querySelector('.lib-tabs');
-    if (!tablist.querySelector('[role="tab"]')) return;
-    const tabs      = [...tablist.querySelectorAll('[role="tab"]')];
-    const indicator = tablist.querySelector('.lib-tab-indicator');
-    const panels    = [...document.querySelectorAll('#library [role="tabpanel"]')];
+(() => {
+    const list = document.querySelector('.lib-tabs');
+    const tabs = [...list.querySelectorAll('[role="tab"]')];
+    if (!tabs.length) return;
+    const bar = list.querySelector('.lib-tab-indicator');
+    const current = () => tabs.find(t => t.ariaSelected === 'true');
 
-    function moveIndicator(tab) {
-        const listRect = tablist.getBoundingClientRect();
-        const tabRect  = tab.getBoundingClientRect();
-        indicator.style.left  = (tabRect.left - listRect.left + tablist.scrollLeft) + 'px';
-        indicator.style.width = tabRect.width + 'px';
-    }
+    const moveBar = (t = current()) => {
+        bar.style.left = t.offsetLeft + 'px';
+        bar.style.width = t.offsetWidth + 'px';
+    };
 
-    function activate(tab) {
-        tabs.forEach(t => {
-            t.setAttribute('aria-selected', 'false');
-            t.setAttribute('tabindex', '-1');
-        });
-        panels.forEach(p => { p.hidden = true; });
-
-        tab.setAttribute('aria-selected', 'true');
-        tab.setAttribute('tabindex', '0');
-        document.getElementById(tab.getAttribute('aria-controls')).hidden = false;
-        moveIndicator(tab);
-
-        tab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-    }
-
-    function switchTab(tab) {
-        if (document.startViewTransition) {
-            document.startViewTransition(() => activate(tab));
-        } else {
-            activate(tab);
+    const activate = tab => {
+        for (const t of tabs) {
+            const on = t === tab;
+            t.ariaSelected = on;
+            t.tabIndex = on ? 0 : -1;
+            document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
         }
-    }
+        moveBar(tab);
+        tab.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    };
 
-    tabs.forEach((tab, i) => {
-        tab.addEventListener('click', () => { tab.focus(); switchTab(tab); });
-        tab.addEventListener('keydown', e => {
-            const map = {
-                ArrowRight: (i + 1) % tabs.length,
-                ArrowLeft:  (i - 1 + tabs.length) % tabs.length,
-                Home: 0,
-                End:  tabs.length - 1,
-            };
-            if (!(e.key in map)) return;
-            e.preventDefault();
-            const next = tabs[map[e.key]];
-            next.focus();
-            switchTab(next);
-        });
+    const go = tab => {
+        tab.focus();
+        document.startViewTransition ? document.startViewTransition(() => activate(tab)) : activate(tab);
+    };
+
+    list.addEventListener('click', e => { const t = e.target.closest('[role="tab"]'); if (t) go(t); });
+    list.addEventListener('keydown', e => {
+        const i = tabs.indexOf(e.target), n = tabs.length;
+        const j = { ArrowRight: i + 1, ArrowLeft: i - 1 + n, Home: 0, End: n - 1 }[e.key];
+        if (i < 0 || j === undefined) return;
+        e.preventDefault();
+        go(tabs[j % n]);
     });
 
-    moveIndicator(tabs.find(t => t.getAttribute('aria-selected') === 'true'));
-    window.addEventListener('resize', () => {
-        moveIndicator(tabs.find(t => t.getAttribute('aria-selected') === 'true'));
-    }, { passive: true });
+    moveBar();
+    addEventListener('resize', () => moveBar(), { passive: true });
 
     const modal = document.getElementById('lib-modal');
     const frame = modal.querySelector('.lib-modal-frame');
     const title = modal.querySelector('.lib-modal-title');
-    const cursorEls = ['cur', 'ring'].map(id => document.getElementById(id));
-    const cursorHome = cursorEls[0].parentNode;
-    let opener = null;
+    let opener;
 
-    document.querySelectorAll('#library .lib-play').forEach(btn => {
-        btn.addEventListener('click', () => {
-            const item = btn.closest('.lib-item');
-            const iframe = document.createElement('iframe');
-            iframe.src = 'https://www.youtube-nocookie.com/embed/' + item.dataset.yt + '?autoplay=1&rel=0';
-            iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-            iframe.allowFullscreen = true;
-            iframe.title = item.querySelector('img').alt;
-            title.textContent = iframe.title;
-            frame.replaceChildren(iframe);
-            opener = btn;
-            modal.showModal();
-            // modal is in the top layer, above the page cursor; move cursor inside it
-            modal.append(...cursorEls);
+    document.getElementById('library').addEventListener('click', e => {
+        const btn = e.target.closest('.lib-play');
+        if (!btn) return;
+        const item = btn.closest('.lib-item');
+        const iframe = Object.assign(document.createElement('iframe'), {
+            src: `https://www.youtube-nocookie.com/embed/${item.dataset.yt}?autoplay=1&rel=0`,
+            allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen',
+            allowFullscreen: true,
+            title: title.textContent = item.querySelector('img').alt,
         });
+        frame.replaceChildren(iframe);
+        opener = btn;
+        modal.showModal();
     });
 
-    // cross-origin iframe swallows mouse events and shows its own cursor: hide ours over it
-    const showCursor = v => cursorEls.forEach(el => { el.style.visibility = v; });
-    frame.addEventListener('mouseenter', () => showCursor('hidden'));
-    frame.addEventListener('mouseleave', () => showCursor(''));
-
-    modal.querySelector('.lib-modal-close').addEventListener('click', () => modal.close());
-    modal.addEventListener('click', e => { if (e.target === modal) modal.close(); });
-    modal.addEventListener('close', () => {
-        frame.replaceChildren();
-        cursorHome.append(...cursorEls);
-        showCursor('');
-        if (opener) opener.focus();
+    modal.addEventListener('click', e => {
+        if (e.target === modal || e.target.closest('.lib-modal-close')) modal.close();
     });
+    modal.addEventListener('close', () => { frame.replaceChildren(); opener?.focus(); });
 })();
